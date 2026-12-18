@@ -1230,10 +1230,26 @@ function seed(){
  api('importTemples',D.token,{rows});
  const T=api('temples',D.token,{}).list||api('temples',D.token,{}).temples||[];
  const codes=T.map(t=>({name:t.name,code:t.code}));
- const d=new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
- [[0,[['in',800000,'เงินทำบุญทั่วไป','ทำบุญวันพระ'],['in',120000,'เงินทำบุญทั่วไป','ถวายสังฆทาน'],['out',35000,'ค่าไฟฟ้า','ค่าไฟประจำเดือน'],['out',18000,'ค่าน้ำ','ค่าน้ำประจำเดือน']]],[1,[['in',250000,'เงินทำบุญทั่วไป','ทำบุญวันพระ']]]].forEach(([i,list])=>{
-  try{reset();const tk=E.tlLogin(codes[i].code);list.forEach(([ty,amt,cat,desc])=>api('add',tk.token,{type:ty,w:'cash',date:d,amt,cat,desc}))}catch(e){console.warn('seed',e)}});
+ const now=new Date(Date.now()+7*3600e3);const ky=now.getUTCFullYear(),km=now.getUTCMonth();
+ const mkey=o=>{const t=new Date(Date.UTC(ky,km+o,1));return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')};
+ const first=mkey(-12);
+ try{api('bulkStart',D.token,{start:first,zone:'เขต 1'})}catch(e){console.warn('bulkStart',e)}
+ const pick=(a,n)=>a[n%a.length];
+ const IN=['เงินทำบุญทั่วไป','เงินทำบุญทั่วไป','เงินทำบุญทั่วไป'];const INd=['ทำบุญวันพระ','ถวายสังฆทาน','ทำบุญงานบุญประจำเดือน','ทำบุญตักบาตรเทโว','ผ้าป่าสามัคคี'];
+ const OUTc=[['ค่าไฟฟ้า','ค่าไฟประจำเดือน',1],['ค่าน้ำ','ค่าน้ำประจำเดือน',1],['ค่าสาธารณูปโภค','ค่าอินเทอร์เน็ต',1],['ค่าอาหารและเครื่องใช้','ค่าอาหารถวายพระ',0],['ค่าบำรุงรักษา','ซ่อมแซมศาลา',0]];
+ [0,1].forEach(ti=>{try{reset();const tk=E.tlLogin(codes[ti].code);const ad=(date,type,amt,cat,desc)=>{try{api('add',tk.token,{type,w:'cash',date,amt:amt*100,cat,desc})}catch(e){console.warn('add',e.message)}};
+  for(let o=-12;o<=0;o++){const k=mkey(o),last=o===0;const dayMax=last?Math.min(now.getUTCDate(),28):28;
+   if(o===-12)ad(k+'-02','in',(ti?60000:150000),'เงินทำบุญทั่วไป','ยกมาเริ่มระบบ/ทำบุญต้นปี');
+   const n=3+((o+ti*5+13)%3);
+   for(let q=0;q<n;q++){const day=Math.max(1,Math.min(dayMax,3+q*7+((o+13+ti)%4)));if(day>dayMax)continue;
+     ad(k+'-'+String(day).padStart(2,'0'),'in',(ti?1500:3000)+((o+13)*1700+q*3100)%(ti?5000:9000),IN[0],pick(INd,o+13+q+ti));}
+   OUTc.forEach(([cat,desc,fix],q)=>{if(!fix&&((o+13+q+ti)%3))return;const day=Math.max(1,Math.min(dayMax,5+q*5));
+     ad(k+'-'+String(day).padStart(2,'0'),'out',fix?(cat==='ค่าไฟฟ้า'?(ti?2400:4200):cat==='ค่าน้ำ'?(ti?350:700):900)+((o+13)*37%300):(ti?3000:6500)+((o+13)*410)%5000,cat,desc);});
+   if(!last){try{api('close',tk.token,{key:k})}catch(e){console.warn('close',k,e.message)}
+     if(o<=-3){try{api('submit',tk.token,{key:k})}catch(e){console.warn('submit',k,e.message)}}}
+  }}catch(e){console.warn('seed',e)}});
  return codes;}
+try{if(!localStorage.getItem('wat_ui'))localStorage.setItem('wat_ui',JSON.stringify({mode:'light',pal:'',fs:1}))}catch(e){}
 let codes=[];try{codes=seed()}catch(e){console.error('seed failed',e)}
 window.__demoCodes=codes;
 window.google={script:{run:(function mk(s,f){return new Proxy({},{get(_,n){
